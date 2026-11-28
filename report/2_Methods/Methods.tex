@@ -88,139 +88,102 @@
 \section{任务B:\ 机械臂运动控制}
 \label{sec:2_IBVSControl}
 
-机器人的机械结构设计机器人的机械结构设计分别如图{\ref{fig:2_PhysicalWelCH}}与图{\ref{fig:2_VirtualWelCH}}所示。
+机械臂运动控制是实现本课程设计中物块位姿跟踪任务的重要一环, 在该环节中控制器需要根据\ref{sec:2_FeatureDetection}中检测到的目标物块透视四边形的角点像素坐标给出合适的机械臂关节控制参数, 在包含上述过程的循环中使得图像中的透视四边形位置与摄像机视野中心的参考四边形达到尽可能高的重合度。
+根据课程设计要求, 上述控制过程的关键环节需要在前任开发者指定的两个函数\texttt{calculate\_interaction\_matrix} 和 \texttt{compute\_joint\_velocity}中完成, 故本报告将在本章的以下两部分分别对上述两函数分别对应的系统建模以及控制律设计环节中的理论推导和程序实现进行分析。
+
+\subsection{被控系统建模}
+\label{sec:2_Modeling}
+
+内模原理(IMP)指出, 控制系统想要达到较好的控制效果, 其中的控制器内部应该包含被控系统(Plant)以及外系统(Exosystem)的模型。从上述思想的视角解读控制律的理论推导过程, 可以认为被控系统的建模是本课程设计采用的IBVS控制律设计的关键环节。
+
+被控系统模型的输入定义方面, 本课程设计中的被控对象是一个末端安装了摄像头的UR5e机械臂, 由于机械臂系统的建模通常涉及关节空间到末端执行器在工作空间坐标的映射, 机械臂各个关节的转动角速度被设置为了被控系统模型的输入量。
+
+状态空间与输出定义方面, IBVS控制法是一种直接以图像中提取得到的坐标等信息作为被控物理量进行伺服控制的方法, 故本报告将被控系统模型的状态空间和输出量直接定义物块透视四边形四个角点的归一化图像坐标组成的列向量$s \in \mathbb{R}^8$: 
+\begin{equation}
+  s = 
+  \begin{bmatrix}
+      p_1 & p_2 & p_3 & p_4
+  \end{bmatrix}^{\mathsf{T}}
+  \label{eq:2_StateDef}
+\end{equation}
+其中$p_i$是$i$号角点的归一化图像坐标, 由角点在相机坐标系下的$XoY$平面坐标与深度坐标的比值得出:
+\begin{equation}
+  p_i = \frac{1}{Z_i} {{}^{\mathsf{c}}\!P_i}
+  \label{eq:2_Normalized}
+\end{equation}
+
+可以求出式\ref{eq:2_StateDef}定义的状态随时间的变化率与关节角速度之间的线性映射关系:
+\begin{equation}
+  \dot{s}=L(q,s,Z)\,J(q)\,\dot{q}
+  \label{eq:2_DotState}
+\end{equation}
+其中$J(q)$是机械臂的雅可比矩阵, 作用为将关节空间的关节角速度映射到笛卡尔工作空间中的末端执行器在机械臂基座坐标系下的广义速度(速度和角速度组成的6维向量), 在本课程设计指定的任务场景下, 相机可被认为是机械臂的末端执行器, 而上述广义速度与相机坐标系下物块角点的三维速度也存在映射关系。为了根据相机坐标系下物块角点的三维速度计算出归一化图像坐标系下的二维速度, 还需要使用上式中的交互矩阵$L(q,s,Z)$完成相机坐标系到归一化图像坐标系的速度映射。
+
+对式\ref{eq:2_Normalized}关于时间求导, 由链式求导法则可得到归一化图像坐标系下的角点速度$\dot{p} = [\dot{x}\  \dot{y}]^{\mathsf{T}}$与相机在机械臂基座坐标系下的广义速度之间的映射关系:
+\begin{equation}
+  \begin{bmatrix}\dot{x}\\ \dot{y}\end{bmatrix}=\begin{bmatrix}-\frac{1}{Z}&0&\frac{x}{Z}&xy&-(1+x^{2})&y\\ 0&-\frac{1}{Z}&\frac{y}{Z}&1+y^{2}&-xy&-x\end{bmatrix}\begin{bmatrix}v_x\\ v_y\\ v_z\\ \omega_x\\ \omega_y\\ \omega_z\end{bmatrix}
+  \label{eq:2_Mapping1}
+\end{equation}
+定义矩阵块$L_i\in\mathbb{R}^{2\times 6}$
+\begin{equation}
+  L_i=\begin{bmatrix}-\frac{1}{Z_i}&0&\frac{x_i}{Z_i}&x_iy_i&-(1+x_i^{2})&y_i\\ 0&-\frac{1}{Z_i}&\frac{y_i}{Z_i}&1+y_i^{2}&-x_iy_i&-x_i\end{bmatrix}
+  \label{eq:2_InteractionMatrix_A}
+\end{equation}
+再把等式\ref{eq:2_Mapping1}按照四个角点对应的顺序进行堆叠, 即可计算得到交互矩阵$L(q,s,Z)\in\mathbb{R}^{8\times 6}$
+\begin{equation}
+  L=[L_1,\,L_2,\,L_3,\,L_4]^{\mathsf{T}}
+  \label{eq:2_InteractionMatrix_B}
+\end{equation}
+在计算出状态的时间变化率$\dot s$后, 只需进一步对其进行时间求积即可得到模型的输出量$s$, 从而完成模型``输入-输出''全流程的前向计算。虽然到目前为止的算法推导结果可以已经可以依据输入$\dot q$进行前向计算并积分以得到被控系统模型输出$s$, 但在控制算法的运行中却无需完成完整的模型计算, 正如内模原理所揭示的规律, 被控系统模型的特征已经隐含于交互矩阵$L(q,s,Z)$以及雅可比矩阵$J(q)$中, 其在控制算法中的应用将会在\ref{sec:2_CtrlPolicy}中进行说明。
+
+在程序实现层面, 雅可比矩阵$J(q)$的计算已经在\texttt{rbt\_module.py}文件中用MuJoCo几何雅可比计算得出, 而交互矩阵则由本报告在\texttt{calculate\_interaction\_matrix}函数中实现。该函数的的三个输入参数\texttt{points}、\texttt{depths}、\texttt{intrinsics}分别对应本帧中识别出的透视四边形四角点像素坐标、四角点深度坐标, 以及摄像头内参(包含摄像头焦距\texttt{fx}、\texttt{fy}, 以及中心点坐标\texttt{(cx, cy)})。其中深度坐标和内参均由该函数的调用方提供, 其数值的计算已在此前开发的程序中实现; 值得注意的是, \texttt{points}作为像素坐标, 和式\ref{eq:2_Normalized}中定义的归一化像素坐标并不能混为一谈, 二者中间还需要经过如下换算:
+\begin{equation}
+  \begin{bmatrix}
+    u\\v
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    f_x & 0 \\ 0 & f_y
+  \end{bmatrix}
+  \begin{bmatrix}
+    x\\y
+  \end{bmatrix}
+  +
+  \begin{bmatrix}
+    c_x\\c_y
+  \end{bmatrix}
+\end{equation}
+其中$(u, v)$为\texttt{points}所需的像素坐标, $(x, y)$为归一化像素坐标, $c_x, c_y, f_x, f_y$则为\texttt{intrinsics}中提供的摄像头内参。
+\texttt{calculate\_interaction\_matrix}函数在依次完成像素坐标换算, 以及基于式\ref{eq:2_InteractionMatrix_A}和式\ref{eq:2_InteractionMatrix_B}的矩阵计算后, 即可得到机械臂-摄像机系统的交互矩阵$L(q,s,Z)$, 和雅可比矩阵$J(q)$的计算结果一同在控制器计算中发挥关键作用。
 
 
-%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Figure
+\subsection{控制律设计}
+\label{sec:2_CtrlPolicy}
+
+本报告采用了如下的线性负反馈控制策略实现对$s$的控制:
+\begin{equation}
+  \dot{s}^* = - \lambda e
+  \label{eq:2_StateCtrl}
+\end{equation}
+其中$s^{*}$为状态$s$的期望值(对应固定在图像中心的透视四边形的目标位置), 与此同时, 定义状态误差$e=s-s^{*}$, 使得上述控制策略呈现增益为$\lambda$的比例控制。
+考虑到被控系统的输入量是机械臂关节角速度$\dot q$, 还需要使用式\ref{eq:2_DotState}代入上式才能得到适用于被控系统的控制策略。为推导便利, 定义$A=LJ\in\mathbb{R}^{8\times6}$, 其数值已经可由\ref{sec:2_Modeling}中展示的算法和程序计算得出。此外, 由于$A$并非方阵, 无法进行求逆操作, 上述代入推导过程还用到了$A$的左伪逆${(A^{\mathsf{T}}A)}^{-1} A^{\mathsf{T}}$。应用上述算法, 并且加入阻尼项后, 得到如下控制律: 
+\begin{equation}
+  \dot{q}=-\lambda\left(A^{\mathsf{T}}A+\mu^{2}I\right)^{-1}A^{\mathsf{T}}e
+  \label{eq:2_ArmCtrl}
+\end{equation}
+式中的$\mu$为阻尼项的阻尼参数, 该项的作用是防止在图像雅可比接近奇异时解出极大速度, 对机械臂运行安全造成负面影响。
+综合本小节的算法设计, 本报告绘制了包含被控对象系统、控制器以及外部扰动的控制系统框图\ref{fig:2_BlockDiagram}, 供读者参考。
+
 \begin{figure}
   \centering
-  \subfloat{
-  \includegraphics[width=0.45\linewidth,height=0.30\linewidth]{2_Methods/FIGs/tmp} }
-  \qquad%\hfill
-  \subfloat{
-  \includegraphics[width=0.45\linewidth,height=0.30\linewidth]{2_Methods/FIGs/tmp} }
-  \caption{吸附式攀爬六足机器人WelCH的物理样机模型}
-  \label{fig:2_PhysicalWelCH}
+  \includegraphics[width=0.8\linewidth]{2_Methods/FIGs/ibvs_block_handdrawn}
+  \caption{控制系统框图}
+  \label{fig:2_BlockDiagram}
 \end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Figure
-%
 
+程序实现层面, 式\ref{eq:2_ArmCtrl}中的算法及其辅助程序均由\texttt{compute\_joint\_velocity}函数完成。该函数分别从输入参数\texttt{lambda\_gain}、\texttt{damping}、\texttt{robot\_jacobian}中获取控制增益$\lambda$、阻尼$\mu$, 以及雅可比矩阵$J$, 并在内部嵌套调用\texttt{calculate\_interaction\_matrix}函数计算得到交互矩阵$L$, 并调用\texttt{np.linalg.solve}进行左伪逆${(A^{\mathsf{T}}A)}^{-1} A^{\mathsf{T}}$计算中的方阵求逆操作, 最终得到控制输入量的数值, 即机械臂期望关节角速度$\dot q$。
 
-%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Figure
-\begin{figure}
-  \centering
-  \includegraphics[width=0.5\linewidth]{2_Methods/FIGs/tmp}
-  \caption{吸附式攀爬六足机器人WelCH的SolidWorks虚拟原型}
-  \label{fig:2_VirtualWelCH}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Figure
-%
-
-
-
-\subsection{数学公式数学公式}
-\label{sec:2_StructureLayout}
-
-机体与支链结构布局机体与支链结构布局，如图{\ref{fig:2_Body&Limb}\subref{fig:2_BodyOfWelCH}}所示。
-
-
-%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Figure
-\begin{figure}[t]
-  \centering
-  \subfloat[]{ \label{fig:2_BodyOfWelCH}
-  \includegraphics[width=0.35\linewidth,height=0.35\linewidth]{2_Methods/FIGs/tmp}}
-  \qquad%\hfill
-  \subfloat[]{ \label{fig:2_LimbOfWelCH}
-  \includegraphics[width=0.35\linewidth,height=0.35\linewidth]{2_Methods/FIGs/tmp}}
-  \caption{吸附式攀爬六足机器人WelCH的机体平台与单腿支链的结构布局}
-  \label{fig:2_Body&Limb}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Figure
-%
-
-
-机体与支链结构布局机体与支链结构布局（如图{\ref{fig:2_Body&Limb}\subref{fig:2_LimbOfWelCH}}所示）。
-髋关节（记为关节1）的旋转轴线经过连接点$V_{\ell}$且垂直于机体平台平面。。。。。。（对应于关节3相对于关节2存在幅值为$90^{\circ}$ 的初始扭转角），该位形亦称为是六足机器人WelCH的{\it{标称位形}}。
-机体与支链结构布局机体与支链结构布局如表{\ref{tab:2_JointRotationRange}}所列。
-
-
-%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Table
-\begin{table}[t]
-\setstretch{1.5}
-\centering
-\caption{单腿支链上四个主动关节的有效旋转范围}
-\label{tab:2_JointRotationRange}
-\begin{tabular}{ccc}
-\toprule[1.5pt]
-\multirow{2}{*}{旋转副}    &   \multicolumn{2}{c}{关节转动范围}   \\
-                               \cline{2-3}
-                           &   {角度制（${{}^\circ}$）}     &   {弧度制（${\rm rad}$）} \\
-\hline
-髋关节（关节1）            &   $[-60, 60]$               &   $[-\frac{\pi}{3}, \frac{\pi}{3}]$ \\
-胫关节（关节2）            &   $[-90, 90]$               &   $[-\frac{\pi}{2}, \frac{\pi}{2}]$ \\
-膝关节（关节3）            &   $[-45, 80]$               &   $[-\frac{\pi}{4}, \frac{4\pi}{9}]$ \\
-踝关节（关节4）            &   $[-90, 90]$               &   $[-\frac{\pi}{2}, \frac{\pi}{2}]$ \\
-\bottomrule[1.5pt]
-\end{tabular}
-\end{table}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Table
-%
-
-
-
-\subsection{数学公式数学公式数学公式}
-\label{sec:2_HardwareDesign}
-
-机器人的硬件系统设计机器人的硬件系统设计如图{\ref{fig:2_HardwareSystem}}所示。
-
-
-%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Figure
-\begin{figure}
-  \centering
-  \includegraphics[width=0.9\linewidth]{2_Methods/FIGs/tmp}
-  \caption{吸附式攀爬六足机器人WelCH的硬件系统架构图}
-  \label{fig:2_HardwareSystem}
-\end{figure}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Figure
-%
-
-
-机器人的硬件系统设计机器人的硬件系统设计机器人的硬件系统设计。
-该型电机兼具转矩特性良好、效率较高、载荷较强、体量轻小等优点，其部分参数配置如表{\ref{tab:2_ServoMotorConfiguration}}所列。
-
-
-%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Table
-\begin{table}
-\setstretch{1.5}
-\centering
-\caption{DCX22L型有刷直流电机的参数配置表}
-\label{tab:2_ServoMotorConfiguration}
-\begin{tabular}{*{2}{c}@{\hspace{2.5em}}*{2}{c}}
-\toprule[1.5pt]
-条目                        &       数值            &       条目                            &       数值 \\
-\hline
-标称电压                    &       48 V            &       空载转速                        &       10100 rpm \\
-空载电流                    &       16.2 mA         &       标称转速                        &       9020 rmp \\
-标称转矩（最大连续转矩）    &       30.3 mNm        &       标称电流（最大连续电流）        &       0.687 A \\
-失速转矩                    &       294 mNm         &       失速电流                        &       6.5 A \\
-最大效率                    &       89.9{\%}        &       最大输出功率                    &       45.8 W \\
-最大允许转速                &       18000 rpm       &       最大轴向载荷                    &       2.5 N \\
-最大径向载荷                &       16 N            &       质量                            &       100 g \\
-\bottomrule[1.5pt]
-\end{tabular}
-\end{table}
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Table
-%
-
-
-机器人的硬件系统设计机器人的硬件系统设计。
-
+除上述正常情况下的控制律此外, 本报告还注意到此前开发者已经在外层框架中写入了在丢失目标和角点坐标和目标点最大距离小于阈值等情况下关节角速度归零, 以及关节角速度保护限速等逻辑, 这些差异都会导致控制器实际输出与理想情况下产生差异, 再考虑到机械臂在关节空间的轨迹跟踪误差, $\dot q$的实际值将在一定程度上偏离式\ref{eq:2_ArmCtrl}对应算法得出的理想值。
 
 
 \section{本章小结}
