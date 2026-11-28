@@ -27,4 +27,4 @@ report/build/
 *(busy)
 missfont.log
 
-*.pdf
+*.bak*
