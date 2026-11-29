@@ -7,54 +7,107 @@
 %%==========================================================
 %%
 
-\chapter{实验与结果}
+\chapter{实验与分析}
 \label{cha:Chapter3}
 
-
-\section{引言}
-\label{sec:3_Introduction}
-
-引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言引言。
+完成IBVS控制器的设计后, 本报告进行了一系列的实验来验证控制器在不同工况下的运行效果。为验证控制器是否能胜任一些常见任务场景下的轨迹跟踪工作, 进行了多场景任务测试; 为对比控制器参数对系统运行和任务完成效果的影响, 进行了参数对比实验; 为试验控制器在视野遮挡、裁切或角点跳号等常见控制失败情况下的运行效果, 又进行了一组极端情况测试。
+与此同时, 本报告还将尝试分析进行上述实验获得的数据, 致力于从中获取隐含在实验结果中的规律, 为相关后续研究获得启发。
 
 
+\section{多场景任务测试}
+\label{sec:3_Reproduction}
 
-\section{定理}
-\label{sec:3_BodyKinematics}
+本报告选取了translation、depth、rotation、tilt、combined五种物块运动模式(具体定义见表~\ref{tab:3_ScenarioPerturbation})作为常见任务场景的模拟, 以此测试控制器的泛化能力, 并通过各任务场景下的跟踪误差等指标进行横向对比来反映控制器对不同任务场景胜任成程度的差异。
 
-定理定理定理定理定理定理定理定理定理。
+\begin{table}[htbp]
+  \centering
+  \caption{五种任务场景的扰动设定}
+  \label{tab:3_ScenarioPerturbation}
+  \begin{tabular}{@{}lp{0.62\linewidth}@{}}
+    \hline
+    场景 & 扰动内容 \\[1.5pt]
+    \hline
+    \texttt{translation} & 沿相机光学 $X/Y$ 轴平移 $+25/-18$~mm \\
+    \texttt{depth}       & 沿光学 $Z$ 轴远离 $30$~mm \\
+    \texttt{rotation}    & 绕目标局部 $Z$ 轴旋转 $25^\circ$ \\
+    \texttt{tilt}        & 绕局部 $X/Y$ 轴旋转 $+12/-10^\circ$ \\
+    \texttt{combined}    & 平移与深度扰动, 叠加局部三轴旋转 $+8/-6/+18^\circ$ \\[1.5pt]
+    \hline
+  \end{tabular}
+\end{table}
 
-遵循下述定理~\ref{3_SlidingStability}中的结论，它的理论证明需借助引理~\ref{Lemma:3_PFS}中的结果。
+根据项目的说明文档, \texttt{reproduce.ps1}脚本可以用于一次性完成上述五个场景的仿真实验, 并自动保存任务执行过程中的关键相机图像和角点坐标轨迹等数据, 本报告通过运行上述脚本, 得到了包含图\ref{fig:3_Overview}在内的五场景复现实验数据, 对于实验结果指标的详细统计可参考表~\ref{tab:3_ScenarioResults}。实验结果表明, 在控制器参数采用默认值, 即增益$\lambda = 2$、阻尼$\mu = 1\times 10^{-4}$时, 五个场景下的实验结果指标均满足``RMS(四角点坐标均方根误差) < 1 px、丢失帧 = 0、姿态误差 < 3 \textrm{deg}''的验收条件。
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{3_Results/FIGs/overview}
+    \caption{五场景运行画面总览}
+    \label{fig:3_Overview}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{五种任务场景的实验结果指标}
+  \label{tab:3_ScenarioResults}
+  \begin{tabular}{@{}lccccc@{}}
+    \hline
+    场景 & 初始 RMS/px & 最终 RMS/px & 位置误差/mm & 姿态误差/$^\circ$ & 丢失帧 \\[1.5pt]
+    \hline
+    \texttt{translation} & 24.11 & 0.186 & 0.52 & 1.35 & 0 \\
+    \texttt{depth}       & 7.82  & 0.186 & 0.32 & 0.79 & 0 \\
+    \texttt{rotation}    & 22.93 & 0.186 & 0.44 & 0.64 & 0 \\
+    \texttt{tilt}        & 3.02  & 0.186 & 0.49 & 1.44 & 0 \\
+    \texttt{combined}    & 26.88 & 0.186 & 0.13 & 0.54 & 0 \\[1.5pt]
+    \hline
+  \end{tabular}
+\end{table}
+
+汇总上述实验采集得到的数据后, 为直观对比控制器在上述五个场景下的位姿跟踪效果, 本报告绘制了对比曲线图\ref{fig:3_ScenarioCompare}反映五场景下RMS的收敛情况。对比各场景RMS收敛曲线, 可以发现五个任务场景下的RMS收敛曲线都呈现出速率逐渐放缓的下降趋势, 并且RMS收敛后的数值几乎没有差别。RMS降低到1 \textrm{px}阈值的时间方面, 则可以根据收敛曲线与$\mathrm{RMS} = 1 \mathrm{px}$的交点位置得出, 五个场景下RMS降低到阈值以下的时间都在$0-2\mathrm{s}$范围内, 并且tilt 场景下RMS收敛最快, depth场景次之, 其余场景收敛最慢。即便实验结果解释了不同场景下RMS的收敛时间的确存在差异, 这种差异并不足以直接得出该控制器对于不同运动方式下的物块跟踪误差的大小排序, 因为物块扰动后位姿的设置可能并不满足对照实验中的单一变量原则, 特别是在$t = 0$时刻各场景的初始RMS存在明显差异的情况下。所以对于后续的其它研究而言, 想要探究本报告中控制器对于何种运动模式下的目标物块跟踪效果更好, 还需要在实验设计中设法排除RMS初值的干扰。
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{3_Results/FIGs/scenario_comparison}
+    \caption{五场景RMS收敛曲线}
+    \label{fig:3_ScenarioCompare}
+\end{figure}
 
 
-\begin{lemma}
-[{\cite{zhu2011attitude}}]
-\label{Lemma:3_PFS}
-对于一个非线性系统 $\dot{\bm x} = \bm{f(x, u)}$，假设存在一个正定函数 $V({\bm x})$ 满足 ${\dot V}({\bm x}) \leq - a V^r({\bm x}) + b$ （其中 $a>0$，$b>0$ 且 $0<r<1$），那么该系统的轨迹是有限时间实用稳定的（Practical Finite-time Stable，PFS）。
-即该系统的状态能够在有限时间内收敛到域 $\{ {\bm x} \big{|} V^r({\bm x}) \leq \frac{b}{(1-\phi)a} \}$ 内，且稳定时间满足 $T \leq \frac{V^{1-r}({\bm x}(0))}{\phi(1-r)a}$（$0 < \phi < 1$）。
-\end{lemma}
+\section{参数对比实验}
+\label{sec:3_Comparison}
+
+本报告选取了translation场景作为参数对比实验的测试场景, 用于实验的增益$\lambda$和阻尼$\mu$参数选取如下:
+\begin{equation}
+    \begin{cases}
+        \lambda = 
+        \begin{bmatrix}
+            1 & 2 & 3
+        \end{bmatrix}^{\mathsf{T}}
+        \\ \\
+        \mu = 
+        \begin{bmatrix}
+            0.5 & 1 & 1.5
+        \end{bmatrix}^{\mathsf{T}}
+        \times 10^{-4}
+    \end{cases}
+\end{equation}
+将上述参数两两组合得到共计9组实验数据, 可根据上述数据绘制如图\ref{fig:3_ParamsCompare}的不同的增益$\lambda$和阻尼$\mu$数值对应的RMS收敛曲线, 其中为了更加清晰地反映关键区间内的RMS数值变化趋势, 曲线的纵轴使用了对数刻度。
+分析对比实验结果, 可发现同一$\lambda$下不同$\mu$的RMS曲线几乎完全重合, 这表明在本次实验的参数选取范围内, 阻尼$\mu$的数值大小对控制系统的运行效果几乎没有影响。结合式\ref{eq:2_ArmCtrl}中的控制律进行分析, 本报告这一现象的成因可能是由于式中阻尼项$\mu^2I$与$A^{\mathsf{T}}A$存在较大数量级差异, 导致阻尼$\mu$只起到了奇异保护的作用, 对性能的影响非常有限。
+
+实验结果还揭示了增益$\lambda$数值收敛速度的正相关关系, $\lambda$分别取值为1, 2, 3的时候, RMS下降到1px时的时间分别为 3.18、1.58、1.04 \textrm{s}, 这说明在一定范围内提高增益$\lambda$可以使图像中物块的位姿更快地到达参考位置。
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{3_Results/FIGs/params_comparison}
+    \caption{translation场景下各控制器参数对应的RMS曲线}
+    \label{fig:3_ParamsCompare}
+\end{figure}
 
 
-\begin{theorem}
-\label{3_SlidingStability}
-稳定性。。。。。。
-\end{theorem}
 
+\section{极端情况测试}
+\label{sec:3_Failure}
 
-\begin{proof}
-%%
-定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理定理。
-
-证毕。
-%%
-% 【证毕（在\end{proof}之前不能有空行，否则证明结束符会错位！）】
-\end{proof}
-
-
-\begin{remark}
-注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记注记。
-\end{remark}
-
-
+本节将列举当前控制器中的一种失效模式, 并讨论改进方案。
 
 \section{本章小结}
 \label{sec:3_Conclusion}
