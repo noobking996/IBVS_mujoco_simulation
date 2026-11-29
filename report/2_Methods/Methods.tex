@@ -69,17 +69,20 @@
 
 角点身份识别与编号方面, 针对\ref{sec:2_ProgramFlow}中设想的两种情况, 本报告分别设计了\texttt{\_order\_relative}以及\texttt{\_order\_clockwise}函数来分别实现两种情况下的角点编号流程。\texttt{\_order\_clockwise}函数对应``角点的身份尚未定义或需要重新定义''的情况, 在该函数使用了\texttt{np.ndarray}类型对象的\texttt{mean}方法求出输入的四角点坐标的几何中心\texttt{center}, 接着调用\texttt{np.arctan2}分别求出四个角点与\texttt{center}连线在图像坐标系下的极角\texttt{pole\_angles}, 之后再使用\texttt{np.argsort}进行排序, 即可得到顺时针排序后的数组\texttt{ordered\_pts}。跟据任务需求, 排序完成后的数组应该以图像左上角处的角点为第一个元素(即1号角点), 所以程序中还使用了\texttt{np.argmin(ordered\_pts.sum(axis=1))}求出1号点在数组中的索引\texttt{-No1\_index}, 然后再使用\texttt{np.roll(ordered\_pts, -No1\_index, axis=0)}进行重排序, 得到可被后续任务使用的以1号点为首个元素的四角点坐标数组。
 
-相对地, \texttt{\_order\_relative}函数则对应``角点身份已经定义''的情况, 该函数首先传入参数中读取上一帧识别成功后保存的角点坐标数组\texttt{prev}, 然后通过创建\texttt{itertools}模块中定义的\texttt{permutations}类型对象, 在循环中遍历当前帧所有24个四角点顺序排列, 逐个计算当前排列中所有角点坐标相对于上帧角点坐标的欧氏距离的平方和, 记为\texttt{cost}。遍历完毕后, 选取\texttt{cost}最小的排列对应的数组为当前帧的角点坐标数组, 并将其返回。
+相对地, \texttt{\_order\_relative}函数则对应``角点身份已经定义''的情况, 该函数首先在传入参数中读取上一帧识别成功后保存的角点坐标数组\texttt{prev}, 然后通过创建\texttt{itertools}模块中定义的\texttt{permutations}类型对象, 在循环中遍历当前帧所有24个四角点顺序排列, 逐个计算当前排列中所有角点坐标相对于上帧角点坐标的欧氏距离的平方和, 记为\texttt{cost}。遍历完毕后, 选取\texttt{cost}最小的排列对应的数组为当前帧的角点坐标数组, 并将其返回。
 
-本小节中介绍的各程序接口之间的交互逻辑、调用时机, 以及总体的程序流设计均可参考\ref{fig:2_ProgramFlowChart}。
+本小节中介绍的各程序接口之间的交互逻辑、调用时机, 以及总体的程序流设计均可参考图\ref{fig:2_ProgramFlowChart}。
 
-\begin{figure}
+\begin{figure}[t]
   \centering
-  \subfloat{
-  \includegraphics[width=0.45\linewidth,height=0.30\linewidth]{2_Methods/FIGs/tmp} }
-  \qquad%\hfill
-  \subfloat{
-  \includegraphics[width=0.45\linewidth,height=0.30\linewidth]{2_Methods/FIGs/tmp} }
+  \subfloat[检测入口与目标提取]{ \label{fig:2_ProgramFlowChart_a}
+  \includegraphics[width=0.30\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_a.pdf}}
+  \hfill
+  \subfloat[轮廓与四边形提取]{ \label{fig:2_ProgramFlowChart_b}
+  \includegraphics[width=0.30\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_b.pdf}}
+  \hfill
+  \subfloat[亚像素精化与角点编号]{ \label{fig:2_ProgramFlowChart_c}
+  \includegraphics[width=0.30\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_c.pdf}}
   \caption{视觉检测程序流图}
   \label{fig:2_ProgramFlowChart}
 \end{figure}
