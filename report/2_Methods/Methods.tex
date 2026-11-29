@@ -181,7 +181,7 @@
   \label{fig:2_BlockDiagram}
 \end{figure}
 
-程序实现层面, 式\ref{eq:2_ArmCtrl}中的算法及其辅助程序均由\texttt{compute\_joint\_velocity}函数完成。该函数分别从输入参数\texttt{lambda\_gain}、\texttt{damping}、\texttt{robot\_jacobian}中获取控制增益$\lambda$、阻尼$\mu$, 以及雅可比矩阵$J$, 并在内部嵌套调用\texttt{calculate\_interaction\_matrix}函数计算得到交互矩阵$L$, 并调用\texttt{np.linalg.solve}进行左伪逆${(A^{\mathsf{T}}A)}^{-1} A^{\mathsf{T}}$计算中的方阵求逆操作, 最终得到控制输入量的数值, 即机械臂期望关节角速度$\dot q$。
+程序实现层面, 式\ref{eq:2_ArmCtrl}中的算法及其辅助程序均由\texttt{compute\_joint\_velocity}函数完成。该函数分别从输入参数\texttt{lambda\_gain}、\texttt{damping}、\texttt{robot\_jacobian}中获取增益$\lambda$、阻尼$\mu$, 以及雅可比矩阵$J$, 并在内部嵌套调用\texttt{calculate\_interaction\_matrix}函数计算得到交互矩阵$L$, 并调用\texttt{np.linalg.solve}进行左伪逆${(A^{\mathsf{T}}A)}^{-1} A^{\mathsf{T}}$计算中的方阵求逆操作, 最终得到控制输入量的数值, 即机械臂期望关节角速度$\dot q$。
 
 除上述正常情况下的控制律此外, 本报告还注意到此前开发者已经在外层框架中写入了在丢失目标和角点坐标和目标点最大距离小于阈值等情况下关节角速度归零, 以及关节角速度保护限速等逻辑, 这些差异都会导致控制器实际输出与理想情况下产生差异, 再考虑到机械臂在关节空间的轨迹跟踪误差, $\dot q$的实际值将在一定程度上偏离式\ref{eq:2_ArmCtrl}对应算法得出的理想值。
 
@@ -189,7 +189,7 @@
 \section{本章小结}
 \label{sec:2_Conclusion}
 
-本章小结本章小结本章小结本章小结本章小结本章小结本章小结本章小结本章小结本章小结本章小结本章小结。
+本章阐述了基于IBVS控制原理的机械臂末端相机对物块位姿跟踪任务的控制算法设计以及程序实现。本报告主要完成了上述总任务中两个关键部分, 即物块位姿视觉检测(子任务A)以及机械臂运动控制(子任务B)。视觉检测方面, 设计了按照``颜色分割-轮廓提取与初步筛选-轮廓求凸包优化-四边形角点提取-角点身份识别与编号''的步骤顺序依次执行的物块角点检测流程, 并基于 opencv-python 库以及 numpy 库提供的计算机视觉和矩阵计算能力完成了上述流程的程序实现。机械臂运动控制方面, 基于内模原理设计了系统的线性控制率, 并添加阻尼项进行正则化, 得到最终控制策略, 其中算法的关键参数, 如增益$\lambda$和阻尼$\mu$的数值选取需要根据后续的实验决定。
 
 
 %%
