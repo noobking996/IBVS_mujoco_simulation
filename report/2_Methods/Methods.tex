@@ -8,7 +8,7 @@
 %%
 
 \chapter{设计方法}
-\label{cha:Chapter2}
+\label{cha:Methods}
 为了操控机械臂实现基于摄像机视觉信息的对物块的位姿跟踪, 本报告先后采用了视觉检测和运动控制两个步骤实现机械臂的IBVS控制。视觉检测用于实时识别物块在图像坐标系中的透视四边形角点坐标 (其中隐含了物块的位姿信息), 运动控制则跟据前述步骤提供的角点坐标信息操控机械臂运动, 使得一定时间内图像中物块的位姿与给定参考位置的误差达到可接受的范围。
 
 \section{任务A:\ 视觉检测}
@@ -76,13 +76,13 @@
 \begin{figure}[t]
   \centering
   \subfloat[检测入口与目标提取]{ \label{fig:2_ProgramFlowChart_a}
-  \includegraphics[width=0.30\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_a.pdf}}
+  \includegraphics[width=0.32\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_a.pdf}}
   \hfill
   \subfloat[轮廓与四边形提取]{ \label{fig:2_ProgramFlowChart_b}
-  \includegraphics[width=0.30\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_b.pdf}}
+  \includegraphics[width=0.32\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_b.pdf}}
   \hfill
   \subfloat[亚像素精化与角点编号]{ \label{fig:2_ProgramFlowChart_c}
-  \includegraphics[width=0.30\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_c.pdf}}
+  \includegraphics[width=0.32\linewidth]{2_Methods/FIGs/fig2_2_ProgramFlow_c.pdf}}
   \caption{视觉检测程序流图}
   \label{fig:2_ProgramFlowChart}
 \end{figure}
