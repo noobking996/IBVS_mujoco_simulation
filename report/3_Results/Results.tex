@@ -62,7 +62,7 @@
   \end{tabular}
 \end{table}
 
-汇总上述实验采集得到的数据后, 为直观对比控制器在上述五个场景下的位姿跟踪效果, 本报告绘制了对比曲线图\ref{fig:3_ScenarioCompare}反映五场景下RMS的收敛情况。对比各场景RMS收敛曲线, 可以发现五个任务场景下的RMS收敛曲线都呈现出速率逐渐放缓的下降趋势, 并且RMS收敛后的数值几乎没有差别。RMS降低到1 \textrm{px}阈值的时间方面, 则可以根据收敛曲线与$\mathrm{RMS} = 1 \mathrm{px}$的交点位置得出, 五个场景下RMS降低到阈值以下的时间都在$0-2\mathrm{s}$范围内, 并且tilt 场景下RMS收敛最快, depth场景次之, 其余场景收敛最慢。即便实验结果解释了不同场景下RMS的收敛时间的确存在差异, 这种差异并不足以直接得出该控制器对于不同运动方式下的物块跟踪误差的大小排序, 因为物块扰动后位姿的设置可能并不满足对照实验中的单一变量原则, 特别是在$t = 0$时刻各场景的初始RMS存在明显差异的情况下。所以对于后续的其它研究而言, 想要探究本报告中控制器对于何种运动模式下的目标物块跟踪效果更好, 还需要在实验设计中设法排除RMS初值的干扰。
+汇总上述实验采集得到的数据后, 为直观对比控制器在上述五个场景下的位姿跟踪效果, 本报告将引用\texttt{reproduce.ps1}脚本自动绘制的对比曲线图\ref{fig:3_ScenarioCompare}反映五场景下RMS的收敛情况。对比各场景RMS收敛曲线, 可以发现五个任务场景下的RMS收敛曲线都呈现出速率逐渐放缓的下降趋势, 并且RMS收敛后的数值几乎没有差别。RMS降低到1 \textrm{px}阈值的时间方面, 则可以根据收敛曲线与$\mathrm{RMS} = 1 \mathrm{px}$的交点位置得出, 五个场景下RMS降低到阈值以下的时间都在$0-2\mathrm{s}$范围内, 并且tilt 场景下RMS收敛最快, depth场景次之, 其余场景收敛最慢。即便实验结果解释了不同场景下RMS的收敛时间的确存在差异, 这种差异并不足以直接得出该控制器对于不同运动方式下的物块跟踪误差的大小排序, 因为物块扰动后位姿的设置可能并不满足对照实验中的单一变量原则, 特别是在$t = 0$时刻各场景的初始RMS存在明显差异的情况下。所以对于后续的其它研究而言, 想要探究本报告中控制器对于何种运动模式下的目标物块跟踪效果更好, 还需要在实验设计中设法排除RMS初值的干扰。
 
 \begin{figure}
     \centering
@@ -90,14 +90,15 @@
         \times 10^{-4}
     \end{cases}
 \end{equation}
-将上述参数两两组合得到共计9组实验数据, 可根据上述数据绘制如图\ref{fig:3_ParamsCompare}的不同的增益$\lambda$和阻尼$\mu$数值对应的RMS收敛曲线, 其中为了更加清晰地反映关键区间内的RMS数值变化趋势, 曲线的纵轴使用了对数刻度。
+
+确定参数选取范围后, 本报告编写\texttt{sweep\_compare.py}脚本将上述参数两两组合后输入控制器分别进行仿真, 得到共计9组实验数据。根据上述数据可绘制如图\ref{fig:3_ParamsCompare}的不同的增益$\lambda$和阻尼$\mu$数值对应的RMS收敛曲线, 其中为了更加清晰地反映关键区间内的RMS数值变化趋势, 曲线的纵轴使用了对数刻度。
 分析对比实验结果, 可发现同一$\lambda$下不同$\mu$的RMS曲线几乎完全重合, 这表明在本次实验的参数选取范围内, 阻尼$\mu$的数值大小对控制系统的运行效果几乎没有影响。结合式\ref{eq:2_ArmCtrl}中的控制律进行分析, 本报告这一现象的成因可能是由于式中阻尼项$\mu^2I$与$A^{\mathsf{T}}A$存在较大数量级差异, 导致阻尼$\mu$只起到了奇异保护的作用, 对性能的影响非常有限。
 
-实验结果还揭示了增益$\lambda$数值收敛速度的正相关关系, $\lambda$分别取值为1, 2, 3的时候, RMS下降到1px时的时间分别为 3.18、1.58、1.04 \textrm{s}, 这说明在一定范围内提高增益$\lambda$可以使图像中物块的位姿更快地到达参考位置。
+实验结果还揭示了增益$\lambda$数值收敛速度的正相关关系, $\lambda$分别取值为1, 2, 3的时候, RMS下降到1px的时间分别为 3.18、1.58、1.04 \textrm{s}, 这说明在一定范围内提高增益$\lambda$可以使图像中物块的位姿更快地到达参考位置。
 
 \begin{figure}
     \centering
-    \includegraphics[width=0.8\linewidth]{3_Results/FIGs/params_comparison}
+    \includegraphics[width=0.95\linewidth]{3_Results/FIGs/params_comparison}
     \caption{translation场景下各控制器参数对应的RMS曲线}
     \label{fig:3_ParamsCompare}
 \end{figure}
@@ -107,7 +108,30 @@
 \section{极端情况测试}
 \label{sec:3_Failure}
 
-本节将列举当前控制器中的一种失效模式, 并讨论改进方案。
+本节将介绍当前控制器的一种失效模式, 并讨论改进方案。在相机视野被遮挡, 以及如图\ref{fig:3_FailureScreenshot}所示的目标物块的部分区域在画面外等可能导致透视四边形部分角点无法被识别的情况下, 控制器中的\texttt{detect\_feature\_points}函数会由于检测到四边形被裁切而返回\texttt{(None, False)}, 导致外层框架中的``丢失目标-关节速度归零''这一逻辑分支被触发, 使得机械臂运行停止。图\ref{fig:3_ServoCurve}和\ref{fig:3_FailureCurve}展示了正常情况与截断失效情况下控制系统运行效果的差异,  两张图片中的RMS呈阶梯状上升的时间区间是仿真环境中方块被通过键盘手动移动的阶段, 在这个阶段控制器的伺服功能还未开启, 所以此时机械臂是静止的; 如图\ref{fig:3_ServoCurve}所示, 在角点可以被顺利识别的情况下, 开启伺服后, 可以观察到机械臂的RMS开始下降, 并最终收敛于定值, 在这期间也产生了明显的关节指令; 而在如\ref{fig:3_FailureCurve}所示的角点无法被识别的情况下, 各关节在开启伺服后并未进行任何相应, RMS曲线也由于在目标物块的部分区域离开图像后无法读取角点坐标而断开。
+
+\begin{figure}
+  \centering
+  \subfloat[正常情况初始图像]{
+    \label{fig:3_ServoScreenshot}
+    \includegraphics[width=0.45\linewidth]{3_Results/FIGs/servo_screenshot}
+  }
+  \qquad
+  \subfloat[截断失效场景初始图像]{
+    \label{fig:3_FailureScreenshot}
+    \includegraphics[width=0.45\linewidth]{3_Results/FIGs/failure_screenshot}
+  }
+  \\
+  \subfloat[正常情况曲线]{ \label{fig:3_ServoCurve}
+  \includegraphics[width=0.45\linewidth]{3_Results/FIGs/servo_curve} }
+  \qquad
+  \subfloat[截断失效情况曲线]{ \label{fig:3_FailureCurve}
+  \includegraphics[width=0.45\linewidth]{3_Results/FIGs/failure_curve} }
+  \caption{正常情况与截断失效情况运行效果对比}
+  \label{fig:3_CurveComparison}
+\end{figure}
+
+为改进上述不足, 在原控制器程序基础上, 可以对\texttt{detect\_feature\_points}函数内部识别逻辑进行改进, 在\texttt{\_is\_clipped}被触发的情况下放弃识别透视四边形的角点, 转而重新对轮廓点集进行多边形角点逼近, 得到任意形状多边形的角点坐标, 再根据上述坐标对原透视四边形的四角点坐标进行推测, 实现根据被截断的物块图像判断物块位姿的功能。
 
 \section{本章小结}
 \label{sec:3_Conclusion}
