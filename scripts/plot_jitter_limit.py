@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 """用已有 trajectory.csv 画「指令抖动」与「限速」两类曲线。
 
 用法（Windows 本机）：
