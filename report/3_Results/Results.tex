@@ -1,0 +1,171 @@
+%%
+%% Copyright: Andy GAO (华工自动化)
+%%
+%%==========================================================
+%%          华南理工大学博士学位论文——第三章
+%%       Author: Andy GAO        Date: 2022.01.
+%%==========================================================
+%%
+
+\chapter{实验与分析}
+\label{cha:Results}
+
+完成IBVS控制器的设计后, 本报告进行了一系列的实验来验证控制器在不同工况下的运行效果。为验证控制器是否能胜任一些常见任务场景下的轨迹跟踪工作, 进行了多场景任务测试; 为对比控制器参数对系统运行和任务完成效果的影响, 进行了参数对比实验; 为试验控制器在视野遮挡、裁切或角点跳号等常见控制失败情况下的运行效果, 又进行了一组极端情况测试。
+与此同时, 本报告还将尝试分析进行上述实验获得的数据, 致力于从中获取隐含在实验结果中的规律, 为相关后续研究获得启发。
+
+
+\section{多场景任务测试}
+\label{sec:3_Reproduction}
+
+本报告选取了translation(平移)、depth(深度变化)、rotation(旋转)、tilt(倾斜)、combined(复合运动)五种物块运动模式(具体定义见表~\ref{tab:3_ScenarioPerturbation})作为常见任务场景的模拟, 以此测试控制器的泛化能力, 并通过各任务场景下的跟踪误差等指标进行横向对比来反映控制器对不同任务场景胜任成程度的差异。
+
+\begin{table}[htbp]
+  \centering
+  \caption{五种任务场景的扰动设定}
+  \label{tab:3_ScenarioPerturbation}
+  \begin{tabular}{@{}lp{0.62\linewidth}@{}}
+    \hline
+    场景 & 扰动内容 \\[1.5pt]
+    \hline
+    \texttt{translation} & 沿相机光学 $X/Y$ 轴平移 $+25/-18$~mm \\
+    \texttt{depth}       & 沿光学 $Z$ 轴远离 $30$~mm \\
+    \texttt{rotation}    & 绕目标局部 $Z$ 轴旋转 $25^\circ$ \\
+    \texttt{tilt}        & 绕局部 $X/Y$ 轴旋转 $+12/-10^\circ$ \\
+    \texttt{combined}    & 平移与深度扰动, 叠加局部三轴旋转 $+8/-6/+18^\circ$ \\[1.5pt]
+    \hline
+  \end{tabular}
+\end{table}
+
+根据项目的说明文档, \texttt{reproduce.ps1}脚本可以用于一次性完成上述五个场景的仿真实验, 并自动保存任务执行过程中的关键相机图像和角点坐标轨迹等数据, 本报告通过运行上述脚本, 得到了包含图\ref{fig:3_Overview}在内的五场景复现实验数据, 对于实验结果指标的详细统计可参考表~\ref{tab:3_ScenarioResults}。实验结果表明, 在控制器参数采用默认值, 即增益$\lambda = 2$、阻尼$\mu = 1\times 10^{-4}$时, 五个场景下的实验结果指标均满足``RMS(四角点坐标均方根误差) < 1 px、丢失帧 = 0、姿态误差 < 3 \textrm{deg}''的验收条件。
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{3_Results/FIGs/overview}
+    \caption{五场景运行画面总览}
+    \label{fig:3_Overview}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{五种任务场景的实验结果指标}
+  \label{tab:3_ScenarioResults}
+  \begin{tabular}{@{}lccccc@{}}
+    \hline
+    场景 & 初始 RMS/px & 最终 RMS/px & 位置误差/mm & 姿态误差/$^\circ$ & 丢失帧 \\[1.5pt]
+    \hline
+    \texttt{translation} & 24.11 & 0.186 & 0.52 & 1.35 & 0 \\
+    \texttt{depth}       & 7.82  & 0.186 & 0.32 & 0.79 & 0 \\
+    \texttt{rotation}    & 22.93 & 0.186 & 0.44 & 0.64 & 0 \\
+    \texttt{tilt}        & 3.02  & 0.186 & 0.49 & 1.44 & 0 \\
+    \texttt{combined}    & 26.88 & 0.186 & 0.13 & 0.54 & 0 \\[1.5pt]
+    \hline
+  \end{tabular}
+\end{table}
+
+汇总上述实验采集得到的数据后, 为直观对比控制器在上述五个场景下的位姿跟踪效果, 本报告将引用\texttt{reproduce.ps1}脚本自动绘制的对比曲线图\ref{fig:3_ScenarioCompare}反映五场景下RMS的收敛情况。对比各场景RMS收敛曲线, 可以发现五个任务场景下的RMS收敛曲线都呈现出速率逐渐放缓的下降趋势, 并且RMS收敛后的数值几乎没有差别。RMS降低到1 \textrm{px}阈值的时间方面, 则可以根据收敛曲线与$\mathrm{RMS} = 1 \mathrm{px}$的交点位置得出, 五个场景下RMS降低到阈值以下的时间都在$0-2\mathrm{s}$范围内, 并且tilt 场景下RMS收敛最快, depth场景次之, 其余场景收敛最慢。即便实验结果解释了不同场景下RMS的收敛时间的确存在差异, 这种差异并不足以直接得出该控制器对于不同运动方式下的物块跟踪误差的大小排序, 因为物块扰动后位姿的设置可能并不满足对照实验中的单一变量原则, 特别是在$t = 0$时刻各场景的初始RMS存在明显差异的情况下。所以对于后续的其它研究而言, 想要探究本报告中控制器对于何种运动模式下的目标物块跟踪效果更好, 还需要在实验设计中设法排除RMS初值的干扰。
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{3_Results/FIGs/scenario_comparison}
+    \caption{五场景RMS收敛曲线}
+    \label{fig:3_ScenarioCompare}
+\end{figure}
+
+
+\section{参数对比实验}
+\label{sec:3_Comparison}
+
+本报告选取了translation场景作为参数对比实验的测试场景, 用于实验的增益$\lambda$和阻尼$\mu$参数选取如下:
+
+\begin{equation}
+    \begin{cases}
+        \lambda = 
+        \begin{bmatrix}
+            1 & 2 & 3
+        \end{bmatrix}^{\mathsf{T}}
+        \\ \\
+        \mu = 
+        \begin{bmatrix}
+            0.5 & 1 & 1.5
+        \end{bmatrix}^{\mathsf{T}}
+        \times 10^{-4}
+    \end{cases}
+\end{equation}
+
+确定参数选取范围后, 本报告将上述参数两两组合后输入控制器分别进行仿真, 得到共计9组实验数据。根据上述数据可绘制如图\ref{fig:3_RMSCompare}的不同的增益$\lambda$和阻尼$\mu$数值对应的RMS收敛曲线, 其中为了更加清晰地反映关键区间内的RMS数值变化趋势, 曲线的纵轴使用了对数刻度。
+此外, 为了对比不同增益下的机械臂关节速度控制情况, 本报告又利用上述实验保存的$\mu = 1\times 10^{-4}$下各增益$\lambda$对应的关节空间指令轨迹绘制了如图\ref{fig:3_JointCmdCompare}所示的关节速度指令$\dot q$和最大单步跳变量$||\Delta \dot q||_{\infty}$变化曲线, 其中$||\Delta \dot q||_{\infty}$是关节角速度指令向量的无穷范数, 通过求相邻两帧关节速度指令的逐轴最大变化量进行计算, 用于衡量关节速度指令的抖动情况:
+
+\begin{equation}
+  ||\Delta \dot q||_{\infty}=\max_{1\le i\le 6}\left|\dot{q}_i^{(k)}-\dot{q}_i^{(k-1)}\right|
+\end{equation}
+
+RMS变化趋势方面, 分析图\ref{fig:3_RMSCompare}显示的对比实验结果, 可发现同一$\lambda$下不同$\mu$的RMS曲线几乎完全重合, 这表明在本次实验的参数选取范围内, 阻尼$\mu$的数值大小对控制系统的运行效果几乎没有影响。结合式\ref{eq:2_ArmCtrl}中的控制律进行分析, 本报告这一现象的成因可能是由于式中阻尼项$\mu^2I$与$A^{\mathsf{T}}A$存在较大数量级差异, 导致阻尼$\mu$只起到了奇异保护的作用, 对性能的影响非常有限。
+实验结果还揭示了增益$\lambda$数值收敛速度的正相关关系, $\lambda$分别取值为1, 2, 3的时候, RMS下降到1px的时间分别为 3.18、1.58、1.04 \textrm{s}, 这说明在一定范围内提高增益$\lambda$可以使图像中物块的位姿更快地到达参考位置。
+
+关节指令大小与抖动情况方面, 由图\ref{fig:3_JointCmdCompare}可知, 随着增益数值的增加, 上述指令大小以及抖动程度整体上呈增大趋势。就具体数据而言, 增益$\lambda$为1、2、3时对应的关节速度指令峰值分别为 0.0558、0.111、0.167 \textrm{rad/s}; 对应的6关节速度指令最大单步增量由 0.028 上升到 0.082 \textrm{rad/s}。由此可知, 关节指令大小与抖动程度与增益$\lambda$在一定范围内也呈正相关。
+
+\begin{figure}
+    \centering
+    \subfloat[RMS曲线对比]{
+      \includegraphics[width=0.95\linewidth]{3_Results/FIGs/params_comparison}
+      \label{fig:3_RMSCompare}
+    }
+    \\
+    \subfloat[关节速度指令对比]{
+      \includegraphics[width=0.95\linewidth]{3_Results/FIGs/fig3_CommandJitter}
+      \label{fig:3_JointCmdCompare}
+    }
+    \caption{控制器参数对比实验结果}
+    \label{fig:3_ParamsCompare}
+\end{figure}
+
+
+
+\section{极端情况测试}
+\label{sec:3_Failure}
+
+在进行控制系统的手动交互伺服测试时, 本报告发现了当前控制器的一种失效模式: 在相机视野被遮挡, 以及如图\ref{fig:3_FailureScreenshot}所示的目标物块的部分区域在画面外等可能导致透视四边形部分角点无法被识别的情况下, 控制器中的\texttt{detect\_feature\_points}函数会由于检测到四边形被裁切而返回\texttt{(None, False)}, 导致外层框架中的``丢失目标-关节速度归零''这一逻辑分支被触发, 使得机械臂运行停止。图\ref{fig:3_ServoCurve}和\ref{fig:3_FailureCurve}展示了正常情况与截断失效情况下控制系统运行效果的差异,  两张图片中的RMS呈阶梯状上升的时间区间是仿真环境中方块被手动通过键盘控制移动的阶段, 在这个阶段控制器的伺服功能还未开启, 所以此时机械臂是静止的; 如图\ref{fig:3_ServoCurve}所示, 在角点可以被顺利识别的情况下, 开启伺服后, 可以观察到机械臂的RMS开始下降, 并最终收敛于定值, 在这期间也产生了明显的关节指令; 而在如\ref{fig:3_FailureCurve}所示的角点无法被识别的情况下, 各关节在开启伺服后并未进行任何相应, RMS曲线也由于在目标物块的部分区域离开图像后无法读取角点坐标而断开。
+
+\begin{figure}
+  \centering
+  \subfloat[正常情况初始图像]{
+    \label{fig:3_ServoScreenshot}
+    \includegraphics[width=0.45\linewidth]{3_Results/FIGs/servo_screenshot}
+  }
+  \qquad
+  \subfloat[截断失效场景初始图像]{
+    \label{fig:3_FailureScreenshot}
+    \includegraphics[width=0.45\linewidth]{3_Results/FIGs/failure_screenshot}
+  }
+  \\
+  \subfloat[正常情况曲线]{ \label{fig:3_ServoCurve}
+  \includegraphics[width=0.45\linewidth]{3_Results/FIGs/servo_curve} }
+  \qquad
+  \subfloat[截断失效情况曲线]{ \label{fig:3_FailureCurve}
+  \includegraphics[width=0.45\linewidth]{3_Results/FIGs/failure_curve} }
+  \caption{正常情况与截断失效情况运行效果对比}
+  \label{fig:3_CurveComparison}
+\end{figure}
+
+为改进上述不足, 在原控制器程序基础上, 可以对\texttt{detect\_feature\_points}函数内部识别逻辑进行改进, 在\texttt{\_is\_clipped}被触发的情况下放弃识别透视四边形的角点, 转而重新对轮廓点集进行多边形角点逼近, 得到任意形状多边形的角点坐标, 再根据上述坐标对原透视四边形的四角点坐标进行推测, 实现根据被截断的物块图像判断物块位姿的功能。
+
+\section{本章小结}
+\label{sec:3_Conclusion}
+
+本章通过多场景任务测试, 验证了第\ref{cha:Methods}章控制器对于五种不同任务场景的适应能力。本章还先后进行参数对比实验和极端情况测试, 并且得出了一系列结论: 
+控制器阻尼参数对控制系统运行状况的影响方面, 本章发现接近$10^{-4}$数量级时, 阻尼$\mu$的数值大小对控制系统的运行效果几乎没有影响。
+增益参数方面, 本章通过实验数据处理得出, 收敛速度、关节指令大小以及关节指令抖动程度三项指标都与增益 $\lambda$在一定范围内呈正相关。
+除此之外, 本章还发现了目标物块的部分区域移动到画面外之后会导致机械臂停止运行这一失效模式, 并针对上述不足初步探讨了控制器程序的改进方案。
+
+从工程应用角度看上述结论, 本报告认为提高增益参数$\lambda$有利于对目标物块的快速跟踪, 但是会对关节层面的控制带来挑战; 在实际运行时要注意将IBVS控制器的控制频率维持在较高的水平, 以便对物块进行实时跟踪, 防止物块部分区域在控制间隙脱离视野覆盖范围, 进而引发本章前述失效情况。
+
+
+
+%%
+%% Copyright: Andy GAO (华工自动化)
+%%
+%%==========================================================
+%%          华南理工大学博士学位论文——第三章
+%%       Author: Andy GAO        Date: 2022.01.
+%%==========================================================
+%%

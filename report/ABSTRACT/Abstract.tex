@@ -1,0 +1,79 @@
+%%
+%% Copyright: Andy GAO (华工自动化)
+%%
+%%==========================================================
+%%          华南理工大学博士学位论文——摘要
+%%       Author: Andy GAO        Date: 2022.01.
+%%==========================================================
+%%
+
+%================================================================================
+%% 中文摘要
+%================================================================================
+\begin{abstractCN}
+%%
+本报告设计了一种机械臂视觉伺服系统的视觉检测和运动控制模块。
+视觉检测方面, 设计了一种RGB图像物块角点坐标识别程序流, 通过HSV双区间颜色分割与跨帧排列匹配机制解决物块角点身份稳定识别的问题, 并使用opencv-python库实现。
+运动控制方面, 建立了四角点像素速度-关节角速度模型, 并通过模型导出线性关节速度控制律; 在算法实现层面, 通过交互矩阵-机械臂雅可比复合运算后用阻尼最小二乘实现图像误差指数衰减。
+
+将上述两个模块集成到控制系统后, 成功实现了物块平移、深度变化、旋转、倾斜以及复合运动五个任务场景下的目标物块位姿跟踪, 并且各项指标均符合验收要求。
+通过参数对比实验, 发现接近$10^{-4}$数量级时, 阻尼$\mu$的数值大小对控制系统的运行效果影响甚微, 以及收敛速度、关节指令大小以及关节指令抖动程度都与增益$\lambda$在一定范围内呈正相关的规律。
+通过极端情况测试, 发现了目标物块的部分区域移动到画面外后导致机械臂停止运行的失效模式, 并提出了通过改进视觉检测流程针对上述问题进行优化的方案。
+
+通过进行上述设计, 本报告撰写者已熟练掌握基于opencv-python的传统图像处理方法、基于模型的视觉反馈控制器设计方法, 以及实验数据后处理流程。
+
+%%
+\end{abstractCN}
+
+
+
+%================================================================================
+%% 中文关键词
+%================================================================================
+\keywordsCN{%
+机械臂；
+机器视觉；
+机器人运动控制；
+视觉伺服；
+}%
+
+
+
+%================================================================================
+%% 英文摘要
+%================================================================================
+\begin{abstractEN}
+%%
+This report proposes the design of the visual detection module and the motion control module of an Image-based Visual Servo manipulator system. 
+In terms of visual detection, a corner detection program flow was designed to address the issue of stable polygonal body corner identification, using dual-interval color segmentation in HSV color space, and cross-frame permutation matching mechanism.
+In terms of motion control, a linear joint angle velocity control policy was extracted from a ``corner pixel velocity versus joint angle velocity''model, and consequently deployed in controller program, achieving exponential decay of RMS error.
+
+The two modules mentioned above was then integrated in the control system, and successfully achieved pose tracking of the target object in five scenarios, including translation, depth variation, rotation, tilt, and combined motion, with all indicators meeting the acceptance requirements.
+Through parameter comparison experiments, it was found that when the damping $\mu$ approaches the order of $10^{-4}$, its magnitude has minimal impact on the RMS curve. Additionally, the convergence speed, joint command magnitude, and joint command jitter all exhibited a positive correlation with the gain $\lambda$ within a given range.
+A failure mode was also discovered in extreme conditions tests, where the manipulator stopped running after part of the target object moved outside the field of view of the camera. A solution was then proposed to resolve this problem by improving the visual detection process.
+
+Carrying out the aforementioned design and experiments, the author of this report has mastered digital image procession based on opencv-python, model-based visual servo controller design, as well as experimental data post-processing procedures.
+%%
+\end{abstractEN}
+
+
+
+%================================================================================
+%% 英文关键词
+%================================================================================
+\keywordsEN{%
+Manipulator;
+Computer Vision;
+Motion Control;
+Visual Servo;
+}%
+
+
+%%
+%% Copyright: Andy GAO (华工自动化)
+%%
+%%==========================================================
+%%          华南理工大学博士学位论文——摘要
+%%       Author: Andy GAO        Date: 2022.01.
+%%==========================================================
+%%
